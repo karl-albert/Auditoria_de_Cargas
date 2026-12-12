@@ -1,0 +1,395 @@
+# -*- coding: utf-8 -*-
+import os
+import json
+import socket
+import uuid
+from functools import wraps
+from datetime import datetime, timezone, timedelta
+from concurrent.futures import ThreadPoolExecutor
+import requests
+from flask import Flask, jsonify, request, render_template, session
+from werkzeug.security import generate_password_hash, check_password_hash
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+CONFIG_PATH = os.path.join(BASE_DIR, "processos.json")
+USERS_PATH = os.path.join(BASE_DIR, "usuarios.json")
+BRT_TZ = timezone(timedelta(hours=-3))
+
+app = Flask(__name__, template_folder=os.path.join(BASE_DIR, "templates"))
+app.secret_key = os.environ.get("SECRET_KEY", "monitor-karl-secret-2026")
+
+
+def load_json(path, default):
+    if not os.path.exists(path):
+        return default
+    with open(path, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def save_json(path, data):
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+
+
+def load_processos():
+    return load_json(CONFIG_PATH, [])
+
+
+def save_processos(data):
+    save_json(CONFIG_PATH, data)
+
+
+def load_usuarios():
+    users = load_json(USERS_PATH, [])
+    admin_env = os.environ.get("ADMIN_EMAIL", "").strip().lower()
+    if admin_env and not any(u["email"].lower() == admin_env for u in users):
+        users.append({"email": admin_env, "role": "admin", "password_hash": None})
+        save_json(USERS_PATH, users)
+    return users
+
+
+def save_usuarios(data):
+    save_json(USERS_PATH, data)
+
+
+def login_required(f):
+    @wraps(f)
+    def wrapper(*args, **kwargs):
+        if not session.get("user_email"):
+            return jsonify({"error": "Não autenticado"}), 401
+        return f(*args, **kwargs)
+    return wrapper
+
+
+def admin_required(f):
+    @wraps(f)
+    def wrapper(*args, **kwargs):
+        if not session.get("user_email"):
+            return jsonify({"error": "Não autenticado"}), 401
+        if session.get("user_role") != "admin":
+            return jsonify({"error": "Acesso restrito a administradores"}), 403
+        return f(*args, **kwargs)
+    return wrapper
+
+
+def get_local_ip():
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(("8.8.8.8", 80))
+        ip = s.getsockname()[0]
+        s.close()
+        return ip
+    except Exception:
+        return "127.0.0.1"
+
+
+def check_github_actions(p, now):
+    repo = p.get("repo", "").strip()
+    workflow = p.get("workflow", "").strip()
+    tol_h = float(p.get("tolerancia_horas", 24))
+    if not repo:
+        return {"status": "red", "ultima_atualizacao": "-", "detalhe": "Repositório não configurado"}
+
+    url = (
+        f"https://api.github.com/repos/{repo}/actions/workflows/{workflow}/runs?per_page=1"
+        if workflow
+        else f"https://api.github.com/repos/{repo}/actions/runs?per_page=1"
+    )
+    headers = {"Accept": "application/vnd.github+json", "User-Agent": "Monitor-Web-Karl"}
+    token = os.environ.get("GITHUB_TOKEN")
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+
+    r = requests.get(url, headers=headers, timeout=12)
+    if r.status_code != 200:
+        return {"status": "red", "ultima_atualizacao": "-", "detalhe": f"GitHub API HTTP {r.status_code}"}
+
+    runs = r.json().get("workflow_runs", [])
+    if not runs:
+        return {"status": "yellow", "ultima_atualizacao": "-", "detalhe": "Nenhuma execução encontrada"}
+
+    run = runs[0]
+    run_status = run.get("status")
+    conclusion = run.get("conclusion")
+    dt_str = run.get("updated_at") or run.get("created_at")
+    dt_utc = datetime.fromisoformat(dt_str.replace("Z", "+00:00"))
+    dt_brt = dt_utc.astimezone(BRT_TZ)
+    idade_h = (now - dt_brt).total_seconds() / 3600.0
+
+    if run_status in ("in_progress", "queued"):
+        return {"status": "yellow", "ultima_atualizacao": dt_brt.strftime("%d/%m %H:%M"), "detalhe": f"Em execução ({run_status})"}
+    if conclusion != "success":
+        return {"status": "red", "ultima_atualizacao": dt_brt.strftime("%d/%m %H:%M"), "detalhe": f"Falhou: {conclusion}"}
+    if idade_h > tol_h:
+        return {"status": "yellow", "ultima_atualizacao": dt_brt.strftime("%d/%m %H:%M"), "detalhe": f"Atrasado ({idade_h:.1f}h > {tol_h:.0f}h)"}
+    return {"status": "green", "ultima_atualizacao": dt_brt.strftime("%d/%m %H:%M"), "detalhe": "Atualizado e em dia"}
+
+
+def check_http_json(p, now):
+    url = p.get("url", "").strip()
+    campo_data = p.get("campo_data", "").strip()
+    tol_h = float(p.get("tolerancia_horas", 24))
+    if not url:
+        return {"status": "red", "ultima_atualizacao": "-", "detalhe": "URL não configurada"}
+
+    r = requests.get(url, timeout=15)
+    if r.status_code != 200:
+        return {"status": "red", "ultima_atualizacao": "-", "detalhe": f"HTTP {r.status_code}"}
+
+    try:
+        data = r.json()
+    except Exception:
+        return {"status": "green", "ultima_atualizacao": now.strftime("%d/%m %H:%M"), "detalhe": "HTTP 200 OK"}
+
+    if campo_data and campo_data in data:
+        val = str(data[campo_data])[:10]
+        try:
+            dt = datetime.strptime(val, "%Y-%m-%d").replace(tzinfo=BRT_TZ)
+            idade_h = (now - dt).total_seconds() / 3600.0
+            if idade_h > tol_h:
+                return {"status": "yellow", "ultima_atualizacao": val, "detalhe": f"Data defasada ({val})"}
+            return {"status": "green", "ultima_atualizacao": val, "detalhe": "API OK e atualizada"}
+        except Exception:
+            return {"status": "green", "ultima_atualizacao": val, "detalhe": "API OK"}
+
+    return {"status": "green", "ultima_atualizacao": now.strftime("%d/%m %H:%M"), "detalhe": "API respondeu 200 OK"}
+
+
+def check_local_path(p, now):
+    caminho = p.get("caminho", "").strip()
+    ext = p.get("extensao", "").strip().lower()
+    tol_h = float(p.get("tolerancia_horas", 24))
+    if not caminho or not os.path.exists(caminho):
+        return {"status": "red", "ultima_atualizacao": "-", "detalhe": "Caminho não encontrado (PC/Nuvem)"}
+
+    if os.path.isfile(caminho):
+        mtime = datetime.fromtimestamp(os.path.getmtime(caminho), tz=BRT_TZ)
+        nome_arq = os.path.basename(caminho)
+    else:
+        arquivos = []
+        for fn in os.listdir(caminho):
+            fp = os.path.join(caminho, fn)
+            if os.path.isfile(fp) and (not ext or fn.lower().endswith(ext)):
+                arquivos.append((os.path.getmtime(fp), fn))
+        if not arquivos:
+            return {"status": "red", "ultima_atualizacao": "-", "detalhe": "Nenhum arquivo encontrado na pasta"}
+        arquivos.sort(reverse=True)
+        mtime = datetime.fromtimestamp(arquivos[0][0], tz=BRT_TZ)
+        nome_arq = arquivos[0][1]
+
+    idade_h = (now - mtime).total_seconds() / 3600.0
+    if idade_h > tol_h:
+        return {"status": "yellow", "ultima_atualizacao": mtime.strftime("%d/%m %H:%M"), "detalhe": f"Desatualizado ({nome_arq})"}
+    return {"status": "green", "ultima_atualizacao": mtime.strftime("%d/%m %H:%M"), "detalhe": f"OK ({nome_arq})"}
+
+
+def check_bigquery(p, now):
+    tabela = p.get("tabela_bq", "").strip()
+    col_data = p.get("coluna_data", "data").strip() or "data"
+    key_path = p.get("key_path", "").strip()
+    tol_h = float(p.get("tolerancia_horas", 24))
+    if not tabela:
+        return {"status": "red", "ultima_atualizacao": "-", "detalhe": "Tabela BQ não configurada"}
+
+    try:
+        from google.cloud import bigquery
+        from google.oauth2 import service_account
+        gcp_json = os.environ.get("GCP_SA_KEY")
+        if gcp_json:
+            creds = service_account.Credentials.from_service_account_info(json.loads(gcp_json))
+        elif key_path and os.path.exists(key_path):
+            creds = service_account.Credentials.from_service_account_file(key_path)
+        else:
+            creds = None
+        client = bigquery.Client(credentials=creds) if creds else bigquery.Client()
+        q = f"SELECT MAX({col_data}) AS max_dt, COUNT(*) AS total FROM `{tabela}`"
+        row = list(client.query(q).result())[0]
+        max_dt = row.max_dt
+        if max_dt is None:
+            return {"status": "red", "ultima_atualizacao": "-", "detalhe": "Tabela vazia"}
+        dt = datetime(max_dt.year, max_dt.month, max_dt.day, tzinfo=BRT_TZ) if not isinstance(max_dt, datetime) else max_dt.replace(tzinfo=BRT_TZ)
+        idade_h = (now - dt).total_seconds() / 3600.0
+        if idade_h > tol_h:
+            return {"status": "yellow", "ultima_atualizacao": dt.strftime("%d/%m/%Y"), "detalhe": f"{row.total:,} linhas (defasada)"}
+        return {"status": "green", "ultima_atualizacao": dt.strftime("%d/%m/%Y"), "detalhe": f"{row.total:,} linhas"}
+    except Exception as e:
+        return {"status": "red", "ultima_atualizacao": "-", "detalhe": f"Erro BQ: {str(e)[:80]}"}
+
+
+def auditar_processo(p):
+    now = datetime.now(BRT_TZ)
+    tipo = p.get("tipo")
+    try:
+        if tipo == "github_actions":
+            res = check_github_actions(p, now)
+        elif tipo == "http_json":
+            res = check_http_json(p, now)
+        elif tipo == "local_path":
+            res = check_local_path(p, now)
+        elif tipo == "bigquery":
+            res = check_bigquery(p, now)
+        else:
+            res = {"status": "red", "ultima_atualizacao": "-", "detalhe": f"Tipo desconhecido: {tipo}"}
+    except Exception as e:
+        res = {"status": "red", "ultima_atualizacao": "-", "detalhe": str(e)[:100]}
+
+    return {**p, **res}
+
+
+@app.route("/")
+def index():
+    return render_template("index.html", local_ip=get_local_ip())
+
+
+# --- Autenticação ---
+@app.route("/api/auth/me", methods=["GET"])
+def auth_me():
+    if not session.get("user_email"):
+        return jsonify({"authenticated": False})
+    return jsonify({
+        "authenticated": True,
+        "email": session["user_email"],
+        "role": session.get("user_role", "user"),
+    })
+
+
+@app.route("/api/auth/check", methods=["POST"])
+def auth_check():
+    email = (request.json or {}).get("email", "").strip().lower()
+    users = load_usuarios()
+    u = next((x for x in users if x["email"].lower() == email), None)
+    if not u:
+        return jsonify({"exists": False}), 404
+    return jsonify({"exists": True, "first_access": u.get("password_hash") is None, "role": u.get("role", "user")})
+
+
+@app.route("/api/auth/login", methods=["POST"])
+def auth_login():
+    data = request.json or {}
+    email = data.get("email", "").strip().lower()
+    password = data.get("password", "")
+    if not email or not password:
+        return jsonify({"error": "Informe e-mail e senha"}), 400
+
+    users = load_usuarios()
+    u = next((x for x in users if x["email"].lower() == email), None)
+    if not u:
+        return jsonify({"error": "E-mail não autorizado"}), 403
+
+    if u.get("password_hash") is None:
+        if len(password) < 4:
+            return jsonify({"error": "A senha deve ter pelo menos 4 caracteres"}), 400
+        u["password_hash"] = generate_password_hash(password)
+        save_usuarios(users)
+    else:
+        if not check_password_hash(u["password_hash"], password):
+            return jsonify({"error": "Senha incorreta"}), 401
+
+    session["user_email"] = u["email"]
+    session["user_role"] = u.get("role", "user")
+    return jsonify({"authenticated": True, "email": u["email"], "role": session["user_role"]})
+
+
+@app.route("/api/auth/logout", methods=["POST"])
+def auth_logout():
+    session.clear()
+    return jsonify({"ok": True})
+
+
+# --- Gestão de Usuários (Admin) ---
+@app.route("/api/usuarios", methods=["GET"])
+@admin_required
+def api_get_usuarios():
+    users = load_usuarios()
+    return jsonify([{"email": u["email"], "role": u.get("role", "user"), "first_access": u.get("password_hash") is None} for u in users])
+
+
+@app.route("/api/usuarios", methods=["POST"])
+@admin_required
+def api_add_usuario():
+    data = request.json or {}
+    email = data.get("email", "").strip().lower()
+    role = data.get("role", "user")
+    if role not in ("admin", "user"):
+        role = "user"
+    if not email or "@" not in email:
+        return jsonify({"error": "E-mail inválido"}), 400
+
+    users = load_usuarios()
+    if any(u["email"].lower() == email for u in users):
+        return jsonify({"error": "E-mail já cadastrado"}), 409
+
+    users.append({"email": email, "role": role, "password_hash": None})
+    save_usuarios(users)
+    return jsonify({"email": email, "role": role, "first_access": True}), 201
+
+
+@app.route("/api/usuarios/<path:email>", methods=["DELETE"])
+@admin_required
+def api_delete_usuario(email):
+    email = email.strip().lower()
+    if email == session.get("user_email", "").lower():
+        return jsonify({"error": "Você não pode remover a si mesmo"}), 400
+    users = [u for u in load_usuarios() if u["email"].lower() != email]
+    save_usuarios(users)
+    return jsonify({"ok": True})
+
+
+# --- Auditoria e Processos ---
+@app.route("/api/status", methods=["GET"])
+@login_required
+def api_status():
+    processos = [p for p in load_processos() if p.get("ativo", True)]
+    with ThreadPoolExecutor(max_workers=8) as ex:
+        resultados = list(ex.map(auditar_processo, processos))
+    return jsonify({
+        "atualizado_em": datetime.now(BRT_TZ).strftime("%d/%m/%Y %H:%M:%S"),
+        "itens": resultados,
+    })
+
+
+@app.route("/api/processos", methods=["GET"])
+@login_required
+def api_get_processos():
+    return jsonify(load_processos())
+
+
+@app.route("/api/processos", methods=["POST"])
+@admin_required
+def api_add_processo():
+    novo = request.json or {}
+    novo["id"] = novo.get("id") or str(uuid.uuid4())[:8]
+    novo.setdefault("ativo", True)
+    lista = load_processos()
+    lista.append(novo)
+    save_processos(lista)
+    return jsonify(novo), 201
+
+
+@app.route("/api/processos/<pid>", methods=["PUT"])
+@admin_required
+def api_update_processo(pid):
+    dados = request.json or {}
+    lista = load_processos()
+    for i, item in enumerate(lista):
+        if item.get("id") == pid:
+            dados["id"] = pid
+            lista[i] = dados
+            save_processos(lista)
+            return jsonify(dados)
+    return jsonify({"error": "Não encontrado"}), 404
+
+
+@app.route("/api/processos/<pid>", methods=["DELETE"])
+@admin_required
+def api_delete_processo(pid):
+    lista = [p for p in load_processos() if p.get("id") != pid]
+    save_processos(lista)
+    return jsonify({"ok": True})
+
+
+if __name__ == "__main__":
+    ip = get_local_ip()
+    port = int(os.environ.get("PORT", 5050))
+    print(f"\nMonitor Web rodando!\n -> No PC:     http://localhost:{port}\n -> No iPhone: http://{ip}:{port}\n")
+    app.run(host="0.0.0.0", port=port, debug=False)

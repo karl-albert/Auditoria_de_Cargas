@@ -1,0 +1,72 @@
+[
+  {
+    "id": "b3_cotacoes",
+    "projeto": "1. B3",
+    "nome": "Cotações B3 (GitHub Actions)",
+    "tipo": "github_actions",
+    "ativo": true,
+    "repo": "karl-albert/Atualizador_BigQuery_B3",
+    "workflow": "rotina_b3.yml",
+    "tolerancia_horas": 24
+  },
+  {
+    "id": "b3_macro",
+    "projeto": "1. B3",
+    "nome": "Macroeconomia BACEN/IBGE (GitHub)",
+    "tipo": "github_actions",
+    "ativo": true,
+    "repo": "karl-albert/Atualizador_BigQuery_B3",
+    "workflow": "rotina_macro.yml",
+    "tolerancia_horas": 192
+  },
+  {
+    "id": "us_stocks",
+    "projeto": "2. American Stocks",
+    "nome": "US Stocks & Macro FRED (GitHub)",
+    "tipo": "github_actions",
+    "ativo": true,
+    "repo": "karl-albert/Atualizador_BigQuery_Americans",
+    "workflow": "",
+    "tolerancia_horas": 24
+  },
+  {
+    "id": "emplacamentos_fenabrave",
+    "projeto": "3. Emplacamentos",
+    "nome": "Planilha Fenabrave (Local)",
+    "tipo": "local_path",
+    "ativo": true,
+    "caminho": "C:\\000 - Karl\\116 - Dashbords\\Projetos_Power_BI\\Veiculos\\000_Bases\\Fenabrave_Ranking_Automoveis_Mensal.xlsx",
+    "extensao": "",
+    "tolerancia_horas": 840
+  },
+  {
+    "id": "frota_senatran",
+    "projeto": "4. Frota Nacional",
+    "nome": "Arquivos TXT Senatran (Local)",
+    "tipo": "local_path",
+    "ativo": true,
+    "caminho": "C:\\000 - Karl\\116 - Dashbords\\Projetos_Power_BI\\Veiculos\\000_Bases\\Frota",
+    "extensao": ".txt",
+    "tolerancia_horas": 840
+  },
+  {
+    "id": "meli_joca_api",
+    "projeto": "5. Mercado Livre",
+    "nome": "Bot Joca (Render API)",
+    "tipo": "http_json",
+    "ativo": true,
+    "url": "https://meli-intelligence-bot.onrender.com/sync_data",
+    "campo_data": "data_recente_meli",
+    "tolerancia_horas": 36
+  },
+  {
+    "id": "meli_prints_joca",
+    "projeto": "5. Mercado Livre",
+    "nome": "Prints Joca (Pasta Local)",
+    "tipo": "local_path",
+    "ativo": true,
+    "caminho": "C:\\000 - Karl\\116 - Dashbords\\Projetos_Power_BI\\Mercado_Livre\\prints_joca",
+    "extensao": ".png",
+    "tolerancia_horas": 36
+  }
+]
