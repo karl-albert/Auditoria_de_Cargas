@@ -3,116 +3,416 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>Monitor de Cargas · Karl</title>
   <style>
     :root {
-      --bg: #0f131a; --card: #161b24; --border: #2a3140;
-      --text: #f1f5f9; --muted: #94a3b8;
-      --green: #22c55e; --yellow: #eab308; --red: #ef4444;
-      --dot-empty: #cbd5e1;
+      --bg: #0f111a; --card: #1a1d2e; --border: #2a2e45;
+      --text: #e2e8f0; --muted: #94a3b8;
+      --green: #22c55e; --green-bg: rgba(34,197,94,0.12);
+      --yellow: #eab308; --yellow-bg: rgba(234,179,8,0.12);
+      --red: #ef4444; --red-bg: rgba(239,68,68,0.12);
+      --blue: #3b82f6;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { background: var(--bg); color: var(--text); padding: 14px 16px; max-width: 720px; margin: 0 auto; padding-bottom: 60px; }
-
-    /* Cabeçalho */
-    header { margin-bottom: 10px; }
-    h1 { font-size: 1.55rem; font-weight: 800; letter-spacing: -0.3px; }
+    body { background: var(--bg); color: var(--text); padding: 14px; max-width: 900px; margin: 0 auto; padding-bottom: 80px; }
+    header { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+    h1 { font-size: 1.2rem; font-weight: 700; }
     .sub { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
-    .sub a { color: #60a5fa; text-decoration: underline; }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    button { border: none; border-radius: 10px; padding: 9px 14px; font-size: 0.85rem; font-weight: 600; cursor: pointer; transition: 0.15s; }
+    .btn-primary { background: var(--blue); color: #fff; }
+    .btn-ghost { background: var(--card); color: var(--text); border: 1px solid var(--border); }
+    .btn-danger { background: var(--red-bg); color: var(--red); border: 1px solid rgba(239,68,68,0.3); }
+    .summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 16px; }
+    .sum-box { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 10px; text-align: center; }
+    .sum-num { font-size: 1.4rem; font-weight: 800; }
+    .sum-lbl { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+    .group-title { font-size: 0.85rem; font-weight: 700; color: var(--muted); margin: 16px 0 8px; text-transform: uppercase; letter-spacing: 0.6px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .card-left { display: flex; align-items: flex-start; gap: 10px; min-width: 0; flex: 1; }
+    .dot { width: 12px; height: 12px; border-radius: 50%; margin-top: 4px; flex-shrink: 0; }
+    .dot.green { background: var(--green); box-shadow: 0 0 8px var(--green); }
+    .dot.yellow { background: var(--yellow); box-shadow: 0 0 8px var(--yellow); }
+    .dot.red { background: var(--red); box-shadow: 0 0 8px var(--red); }
+    .card-title { font-size: 0.95rem; font-weight: 600; word-break: break-word; }
+    .card-meta { font-size: 0.78rem; color: var(--muted); margin-top: 3px; }
+    .card-right { text-align: right; flex-shrink: 0; }
+    .badge { display: inline-block; padding: 3px 8px; border-radius: 8px; font-size: 0.75rem; font-weight: 600; }
+    .badge.green { background: var(--green-bg); color: var(--green); }
+    .badge.yellow { background: var(--yellow-bg); color: var(--yellow); }
+    .badge.red { background: var(--red-bg); color: var(--red); }
+    .card-btns { margin-top: 6px; display: flex; gap: 6px; justify-content: flex-end; }
+    .btn-sm { padding: 4px 8px; font-size: 0.72rem; border-radius: 6px; }
 
-    /* Barra de Ações + Resumo Compacto */
-    .toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0 6px; }
-    .summary-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
-    .pill-btn, .pill-stat {
-      background: var(--card); border: 1px solid var(--border); color: var(--text);
-      border-radius: 7px; padding: 6px 12px; font-size: 0.85rem; font-weight: 700;
-      display: inline-flex; align-items: center; gap: 6px;
-    }
-    .pill-btn { cursor: pointer; transition: 0.15s; }
-    .pill-btn:hover { border-color: #475569; }
-    .pill-stat { font-size: 0.8rem; padding: 5px 12px; text-transform: uppercase; }
-    .num-g { color: var(--green); }
-    .num-y { color: var(--yellow); }
-    .num-r { color: var(--red); }
+    /* Login */
+    .login-wrap { max-width: 380px; margin: 60px auto; background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 22px; }
+    .login-wrap h2 { font-size: 1.15rem; margin-bottom: 6px; }
+    .login-err { color: var(--red); font-size: 0.8rem; margin-top: 8px; min-height: 18px; }
+    .login-info { color: var(--yellow); font-size: 0.8rem; margin-bottom: 10px; }
 
-    /* Grupos e Cards */
-    .group-title { font-size: 0.88rem; font-weight: 700; color: var(--muted); margin: 12px 0 6px; text-transform: uppercase; }
-    .card {
-      background: var(--card); border: 1px solid var(--border); border-radius: 8px;
-      padding: 8px 12px; margin-bottom: 6px;
-      display: flex; justify-content: space-between; align-items: center; gap: 10px;
-    }
-    .card-left { display: flex; align-items: flex-start; gap: 8px; min-width: 0; flex: 1; }
-    .dot-status { width: 11px; height: 11px; border-radius: 50%; margin-top: 3px; flex-shrink: 0; }
-    .dot-status.green { background: var(--green); }
-    .dot-status.yellow { background: var(--yellow); }
-    .dot-status.red { background: var(--red); }
-    .card-title { font-size: 0.9rem; font-weight: 700; color: #fff; line-height: 1.2; }
-    .card-meta { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
-
-    /* Direita do Card: Botões + 6 Últimas Cargas */
-    .card-right { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
-    .card-btns { display: flex; gap: 5px; }
-    .btn-card {
-      background: #1e2430; border: 1px solid var(--border); border-radius: 5px;
-      padding: 4px 9px; font-size: 0.72rem; font-weight: 700; cursor: pointer;
-    }
-    .btn-edit { color: #f8fafc; }
-    .btn-del { color: var(--red); }
-
-    .history-box { text-align: center; }
-    .history-lbl { font-size: 0.65rem; font-weight: 700; color: #e2e8f0; margin-bottom: 4px; }
-    .history-dots { display: flex; gap: 4px; justify-content: center; }
-    .h-dot { width: 11px; height: 11px; border-radius: 50%; background: var(--dot-empty); }
-    .h-dot.green { background: var(--green); }
-    .h-dot.yellow { background: var(--yellow); }
-    .h-dot.red { background: var(--red); }
-
-    /* Login e Modais */
-    .login-wrap { max-width: 360px; margin: 60px auto; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
-    .modal-bg { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75); z-index: 50; align-items: center; justify-content: center; padding: 14px; }
+    /* Modal */
+    .modal-bg { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 50; align-items: center; justify-content: center; padding: 16px; }
     .modal-bg.open { display: flex; }
-    .modal { background: var(--card); border: 1px solid var(--border); border-radius: 12px; width: 100%; max-width: 440px; padding: 16px; }
+    .modal { background: var(--card); border: 1px solid var(--border); border-radius: 16px; width: 100%; max-width: 460px; padding: 18px; max-height: 90vh; overflow-y: auto; }
+    .modal h2 { font-size: 1.05rem; margin-bottom: 12px; }
     .field { margin-bottom: 10px; }
-    .field label { display: block; font-size: 0.75rem; color: var(--muted); margin-bottom: 4px; }
-    .field input, .field select { width: 100%; background: var(--bg); border: 1px solid var(--border); color: var(--text); border-radius: 6px; padding: 8px; }
-    .modal-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
-    .user-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 0.82rem; }
+    .field label { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 4px; }
+    .field input, .field select { width: 100%; background: var(--bg); border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 9px 10px; font-size: 0.9rem; }
+    .modal-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+    .user-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 0.85rem; }
   </style>
 </head>
 <body>
-  <!-- LOGIN -->
+  <!-- TELA DE LOGIN -->
   <div id="loginBox" class="login-wrap" style="display:none;">
-    <h2 style="margin-bottom:6px;">Monitor de Cargas</h2>
-    <div class="sub" style="margin-bottom:12px;">Acesse com seu e-mail autorizado</div>
-    <div class="field"><label>E-mail</label><input id="loginEmail" type="email" placeholder="seu@email.com" /></div>
-    <div id="stepPassword" style="display:none;">
-      <div id="firstAccessMsg" style="color:var(--yellow);font-size:0.78rem;margin-bottom:8px;display:none;">Primeiro acesso! Defina sua senha.</div>
-      <div class="field"><label>Senha</label><input id="loginPass" type="password" /></div>
+    <h2>Monitor de Cargas</h2>
+    <div class="sub" style="margin-bottom:14px;">Acesse com seu e-mail autorizado</div>
+    <div class="field">
+      <label>E-mail</label>
+      <input id="loginEmail" type="email" placeholder="seu@email.com" />
     </div>
-    <div id="loginErr" style="color:var(--red);font-size:0.78rem;margin:6px 0;"></div>
-    <button class="pill-btn" style="width:100%;justify-content:center;background:#2563eb;" id="btnLoginAction" onclick="avancarLogin()">Continuar</button>
+    <div id="stepPassword" style="display:none;">
+      <div id="firstAccessMsg" class="login-info" style="display:none;">Primeiro acesso detectado! Defina sua senha abaixo.</div>
+      <div class="field">
+        <label>Senha</label>
+        <input id="loginPass" type="password" placeholder="Mínimo 4 caracteres" />
+      </div>
+    </div>
+    <div class="login-err" id="loginErr"></div>
+    <button class="btn-primary" style="width:100%; margin-top:8px;" id="btnLoginAction" onclick="avancarLogin()">Continuar</button>
   </div>
 
-  <!-- PAINEL -->
+  <!-- PAINEL PRINCIPAL -->
   <div id="appBox" style="display:none;">
     <header>
-      <h1>Monitor de Cargas</h1>
-      <div class="sub" id="lastUpdate">Carregando...</div>
+      <div>
+        <h1>Monitor de Cargas</h1>
+        <div class="sub" id="lastUpdate">Carregando...</div>
+      </div>
+      <div class="actions">
+        <button class="btn-ghost" onclick="carregarStatus()">↻ Atualizar</button>
+        <button class="btn-primary admin-only" style="display:none;" onclick="abrirModal()">+ Processo</button>
+        <button class="btn-ghost admin-only" style="display:none;" onclick="abrirUsuarios()">Usuários</button>
+        <button class="btn-ghost" onclick="logout()">Sair</button>
+      </div>
     </header>
 
-    <div class="toolbar">
-      <button class="pill-btn" onclick="carregarStatus()">↻ Atualizar</button>
-      <button class="pill-btn admin-only" style="display:none;" onclick="abrirModal()">+Processo</button>
-      <button class="pill-btn admin-only" style="display:none;" onclick="abrirUsuarios()">Usuários</button>
-      <button class="pill-btn" onclick="logout()">Sair</button>
-    </div>
-
-    <div class="summary-row">
-      <div class="pill-stat"><span class="num-g" id="cntGreen">0</span> SLA OK</div>
-      <div class="pill-stat"><span class="num-y" id="cntYellow">0</span> ATENÇÃO</div>
-      <div class="pill-stat"><span class="num-r" id="cntRed">0</span> ATRASO</div>
+    <div class="summary">
+      <div class="sum-box"><div class="sum-num" style="color:var(--green)" id="cntGreen">0</div><div class="sum-lbl">SLA OK</div></div>
+      <div class="sum-box"><div class="sum-num" style="color:var(--yellow)" id="cntYellow">0</div><div class="sum-lbl">Atenção</div></div>
+      <div class="sum-box"><div class="sum-num" style="color:var(--red)" id="cntRed">0</div><div class="sum-lbl">Em Atraso</div></div>
     </div>
 
     <div id="lista"></div>
   </div>
+
+  <!-- MODAL PROCESSO -->
+  <div class="modal-bg" id="modalBg">
+    <div class="modal">
+      <h2 id="modalTitle">Novo Processo</h2>
+      <input type="hidden" id="fId" />
+      <div class="field"><label>Projeto (ex: 1. B3)</label><input id="fProjeto" placeholder="Ex: 5. Mercado Livre" /></div>
+      <div class="field"><label>Nome do Processo</label><input id="fNome" placeholder="Ex: Cotações B3" /></div>
+      <div class="field">
+        <label>Tipo de Auditoria</label>
+        <select id="fTipo" onchange="atualizarCamposTipo()">
+          <option value="github_actions">GitHub Actions</option>
+          <option value="bigquery">Google BigQuery</option>
+          <option value="http_json">API / URL HTTP</option>
+          <option value="local_path">Arquivo / Pasta Local (Windows)</option>
+        </select>
+      </div>
+      <div id="camposDinamicos"></div>
+      <div class="field"><label>Tolerância de atraso (horas)</label><input id="fTol" type="number" value="24" /></div>
+      <div class="modal-footer">
+        <button class="btn-ghost" onclick="fecharModal()">Cancelar</button>
+        <button class="btn-primary" onclick="salvarProcesso()">Salvar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL USUÁRIOS -->
+  <div class="modal-bg" id="modalUsersBg">
+    <div class="modal">
+      <h2>Gerenciar Usuários</h2>
+      <div class="field"><label>Novo E-mail</label><input id="uEmail" type="email" placeholder="pessoa@empresa.com" /></div>
+      <div class="field">
+        <label>Privilégio</label>
+        <select id="uRole">
+          <option value="user">Usuário Comum (Somente Leitura)</option>
+          <option value="admin">Administrador (Edita Processos e Usuários)</option>
+        </select>
+      </div>
+      <button class="btn-primary" style="width:100%; margin-bottom:14px;" onclick="adicionarUsuario()">+ Autorizar E-mail</button>
+      <div id="listaUsuarios"></div>
+      <div class="modal-footer">
+        <button class="btn-ghost" onclick="document.getElementById('modalUsersBg').classList.remove('open')">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let currentUser = null;
+    let itensCache = [];
+    let emailChecked = false;
+
+    async function init() {
+      const r = await fetch('/api/auth/me');
+      const d = await r.json();
+      if (!d.authenticated) {
+        document.getElementById('loginBox').style.display = 'block';
+        document.getElementById('appBox').style.display = 'none';
+      } else {
+        currentUser = d;
+        document.getElementById('loginBox').style.display = 'none';
+        document.getElementById('appBox').style.display = 'block';
+        document.querySelectorAll('.admin-only').forEach(el => {
+          el.style.display = d.role === 'admin' ? 'inline-block' : 'none';
+        });
+        carregarStatus();
+      }
+    }
+
+    async function avancarLogin() {
+      const email = document.getElementById('loginEmail').value.trim();
+      const errEl = document.getElementById('loginErr');
+      errEl.textContent = '';
+
+      if (!emailChecked) {
+        const r = await fetch('/api/auth/check', {
+          method: 'POST', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ email })
+        });
+        if (!r.ok) {
+          errEl.textContent = 'E-mail não autorizado.';
+          return;
+        }
+        const d = await r.json();
+        emailChecked = true;
+        document.getElementById('loginEmail').disabled = true;
+        document.getElementById('stepPassword').style.display = 'block';
+        document.getElementById('firstAccessMsg').style.display = d.first_access ? 'block' : 'none';
+        document.getElementById('btnLoginAction').textContent = d.first_access ? 'Definir Senha e Entrar' : 'Entrar';
+        document.getElementById('loginPass').focus();
+        return;
+      }
+
+      const password = document.getElementById('loginPass').value;
+      const r = await fetch('/api/auth/login', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ email, password })
+      });
+      const d = await r.json();
+      if (!r.ok) {
+        errEl.textContent = d.error || 'Erro ao entrar';
+        return;
+      }
+      init();
+    }
+
+    async function logout() {
+      await fetch('/api/auth/logout', { method: 'POST' });
+      emailChecked = false;
+      document.getElementById('loginEmail').disabled = false;
+      document.getElementById('loginPass').value = '';
+      document.getElementById('stepPassword').style.display = 'none';
+      document.getElementById('btnLoginAction').textContent = 'Continuar';
+      init();
+    }
+
+    async function carregarStatus() {
+      document.getElementById('lastUpdate').textContent = 'Auditando processos...';
+      const r = await fetch('/api/status');
+      if (r.status === 401) return init();
+      const data = await r.json();
+      itensCache = data.itens || [];
+      const roleLabel = currentUser.role === 'admin' ? 'ADMIN' : 'LEITURA';
+      document.getElementById('lastUpdate').textContent = `${data.atualizado_em} · ${currentUser.email} (${roleLabel})`;
+
+      let g = 0, y = 0, red = 0;
+      const grupos = {};
+      itensCache.forEach(item => {
+        if (item.status === 'green') g++;
+        else if (item.status === 'yellow') y++;
+        else red++;
+        const grp = item.projeto || 'Outros';
+        if (!grupos[grp]) grupos[grp] = [];
+        grupos[grp].push(item);
+      });
+
+      document.getElementById('cntGreen').textContent = g;
+      document.getElementById('cntYellow').textContent = y;
+      document.getElementById('cntRed').textContent = red;
+
+      const isAdmin = currentUser && currentUser.role === 'admin';
+      const cont = document.getElementById('lista');
+      cont.innerHTML = '';
+      Object.keys(grupos).sort().forEach(grp => {
+        const h = document.createElement('div');
+        h.className = 'group-title';
+        h.textContent = grp;
+        cont.appendChild(h);
+
+        grupos[grp].forEach(it => {
+          const card = document.createElement('div');
+          card.className = 'card';
+          const btns = isAdmin ? `
+            <div class="card-btns">
+              <button class="btn-ghost btn-sm" onclick="editar('${it.id}')">Editar</button>
+              <button class="btn-danger btn-sm" onclick="excluir('${it.id}')">Excluir</button>
+            </div>` : '';
+          card.innerHTML = `
+            <div class="card-left">
+              <div class="dot ${it.status}"></div>
+              <div>
+                <div class="card-title">${it.nome}</div>
+                <div class="card-meta">${it.detalhe || ''}</div>
+              </div>
+            </div>
+            <div class="card-right">
+              <span class="badge ${it.status}">${it.ultima_atualizacao || '-'}</span>
+              ${btns}
+            </div>`;
+          cont.appendChild(card);
+        });
+      });
+    }
+
+    function atualizarCamposTipo(valores = {}) {
+      const tipo = document.getElementById('fTipo').value;
+      const div = document.getElementById('camposDinamicos');
+      if (tipo === 'github_actions') {
+        div.innerHTML = `
+          <div class="field"><label>Repositório (dono/repo)</label><input id="fRepo" value="${valores.repo || ''}" placeholder="karl-albert/Atualizador_BigQuery_B3" /></div>
+          <div class="field"><label>Workflow (opcional, ex: rotina_b3.yml)</label><input id="fWorkflow" value="${valores.workflow || ''}" /></div>`;
+      } else if (tipo === 'bigquery') {
+        div.innerHTML = `
+          <div class="field"><label>Tabela (projeto.dataset.tabela)</label><input id="fTabela" value="${valores.tabela_bq || ''}" /></div>
+          <div class="field"><label>Coluna de Data</label><input id="fColData" value="${valores.coluna_data || 'data'}" /></div>
+          <div class="field"><label>Caminho Chave JSON (opcional)</label><input id="fKeyPath" value="${valores.key_path || ''}" /></div>`;
+      } else if (tipo === 'http_json') {
+        div.innerHTML = `
+          <div class="field"><label>URL da API</label><input id="fUrl" value="${valores.url || ''}" /></div>
+          <div class="field"><label>Campo de Data no JSON (opcional)</label><input id="fCampoData" value="${valores.campo_data || ''}" /></div>`;
+      } else if (tipo === 'local_path') {
+        div.innerHTML = `
+          <div class="field"><label>Caminho do Arquivo ou Pasta</label><input id="fCaminho" value="${(valores.caminho || '').replace(/"/g, '&quot;')}" /></div>
+          <div class="field"><label>Extensão (se for pasta, ex: .txt ou .png)</label><input id="fExt" value="${valores.extensao || ''}" /></div>`;
+      }
+    }
+
+    function abrirModal() {
+      document.getElementById('modalTitle').textContent = 'Novo Processo';
+      document.getElementById('fId').value = '';
+      document.getElementById('fProjeto').value = '';
+      document.getElementById('fNome').value = '';
+      document.getElementById('fTipo').value = 'github_actions';
+      document.getElementById('fTol').value = 24;
+      atualizarCamposTipo();
+      document.getElementById('modalBg').classList.add('open');
+    }
+
+    function editar(id) {
+      const it = itensCache.find(x => x.id === id);
+      if (!it) return;
+      document.getElementById('modalTitle').textContent = 'Editar Processo';
+      document.getElementById('fId').value = it.id;
+      document.getElementById('fProjeto').value = it.projeto || '';
+      document.getElementById('fNome').value = it.nome || '';
+      document.getElementById('fTipo').value = it.tipo || 'github_actions';
+      document.getElementById('fTol').value = it.tolerancia_horas || 24;
+      atualizarCamposTipo(it);
+      document.getElementById('modalBg').classList.add('open');
+    }
+
+    function fecharModal() {
+      document.getElementById('modalBg').classList.remove('open');
+    }
+
+    async function salvarProcesso() {
+      const id = document.getElementById('fId').value;
+      const tipo = document.getElementById('fTipo').value;
+      const payload = {
+        projeto: document.getElementById('fProjeto').value.trim(),
+        nome: document.getElementById('fNome').value.trim(),
+        tipo, ativo: true,
+        tolerancia_horas: Number(document.getElementById('fTol').value || 24),
+      };
+      if (tipo === 'github_actions') {
+        payload.repo = document.getElementById('fRepo').value.trim();
+        payload.workflow = document.getElementById('fWorkflow').value.trim();
+      } else if (tipo === 'bigquery') {
+        payload.tabela_bq = document.getElementById('fTabela').value.trim();
+        payload.coluna_data = document.getElementById('fColData').value.trim();
+        payload.key_path = document.getElementById('fKeyPath').value.trim();
+      } else if (tipo === 'http_json') {
+        payload.url = document.getElementById('fUrl').value.trim();
+        payload.campo_data = document.getElementById('fCampoData').value.trim();
+      } else if (tipo === 'local_path') {
+        payload.caminho = document.getElementById('fCaminho').value.trim();
+        payload.extensao = document.getElementById('fExt').value.trim();
+      }
+
+      if (id) {
+        await fetch(`/api/processos/${id}`, { method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload) });
+      } else {
+        await fetch('/api/processos', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload) });
+      }
+      fecharModal();
+      carregarStatus();
+    }
+
+    async function excluir(id) {
+      if (!confirm('Remover este processo da auditoria?')) return;
+      await fetch(`/api/processos/${id}`, { method: 'DELETE' });
+      carregarStatus();
+    }
+
+    async function abrirUsuarios() {
+      document.getElementById('modalUsersBg').classList.add('open');
+      await carregarUsuarios();
+    }
+
+    async function carregarUsuarios() {
+      const r = await fetch('/api/usuarios');
+      const lista = await r.json();
+      const cont = document.getElementById('listaUsuarios');
+      cont.innerHTML = lista.map(u => `
+        <div class="user-row">
+          <div>
+            <strong>${u.email}</strong>
+            <div class="sub">${u.role === 'admin' ? 'Admin' : 'Usuário Comum'} · ${u.first_access ? 'Aguardando 1º acesso' : 'Senha definida'}</div>
+          </div>
+          <button class="btn-danger btn-sm" onclick="removerUsuario('${u.email}')">Remover</button>
+        </div>
+      `).join('');
+    }
+
+    async function adicionarUsuario() {
+      const email = document.getElementById('uEmail').value.trim();
+      const role = document.getElementById('uRole').value;
+      const r = await fetch('/api/usuarios', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ email, role })
+      });
+      if (!r.ok) {
+        const d = await r.json();
+        alert(d.error || 'Erro');
+        return;
+      }
+      document.getElementById('uEmail').value = '';
+      carregarUsuarios();
+    }
+
+    async function removerUsuario(email) {
+      if (!confirm(`Remover acesso de ${email}?`)) return;
+      await fetch(`/api/usuarios/${encodeURIComponent(email)}`, { method: 'DELETE' });
+      carregarUsuarios();
+    }
+
+    init();
+  </script>
+</body>
+</html>
