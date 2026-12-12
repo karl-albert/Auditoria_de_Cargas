@@ -1,5 +1,10 @@
 [
   {
+    "email": "karl.albert@gmail.com",
+    "role": "admin",
+    "password_hash": null
+  },
+  {
     "email": "karl@admin.com",
     "role": "admin",
     "password_hash": null
