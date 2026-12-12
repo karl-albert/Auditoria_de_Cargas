@@ -285,12 +285,124 @@
       const div = document.getElementById('camposDinamicos');
       if (tipo === 'github_actions') {
         div.innerHTML = `
-          <div class="field"><label>Repositório (dono/repo)</label><input id="fRepo" value="${valores.repo || ''}" placeholder="karl-albert/Atualizador_BigQuery_B3" /></div>
-          <div class="field"><label>Workflow (opcional, ex: rotina_b3.yml)</label><input id="fWorkflow" value="${valores.workflow || ''}" /></div>`;
-      } else if (tipo === 'bigquery') {
-        div.innerHTML = `
-          <div class="field
+          <div class="field"><label>Caminho do Arquivo ou Pasta</label><input id="fCaminho" value="${(valores.caminho || '').replace(/"/g, '&quot;')}" /></div>
+          <div class="field"><label>Extensão (se for pasta, ex: .txt ou .png)</label><input id="fExt" value="${valores.extensao || ''}" /></div>`;
+      }
+    }
 
+    function abrirModal() {
+      document.getElementById('modalTitle').textContent = 'Novo Processo';
+      document.getElementById('fId').value = '';
+      document.getElementById('fProjeto').value = '';
+      document.getElementById('fNome').value = '';
+      document.getElementById('fTipo').value = 'github_actions';
+      document.getElementById('fTol').value = 24;
+      atualizarCamposTipo();
+      document.getElementById('modalBg').classList.add('open');
+    }
+
+    function editar(id) {
+      const it = itensCache.find(x => x.id === id);
+      if (!it) return;
+      document.getElementById('modalTitle').textContent = 'Editar Processo';
+      document.getElementById('fId').value = it.id;
+      document.getElementById('fProjeto').value = it.projeto || '';
+      document.getElementById('fNome').value = it.nome || '';
+      document.getElementById('fTipo').value = it.tipo || 'github_actions';
+      document.getElementById('fTol').value = it.tolerancia_horas || 24;
+      atualizarCamposTipo(it);
+      document.getElementById('modalBg').classList.add('open');
+    }
+
+    function fecharModal() {
+      document.getElementById('modalBg').classList.remove('open');
+    }
+
+    async function salvarProcesso() {
+      const id = document.getElementById('fId').value;
+      const tipo = document.getElementById('fTipo').value;
+      const payload = {
+        projeto: document.getElementById('fProjeto').value.trim(),
+        nome: document.getElementById('fNome').value.trim(),
+        tipo, ativo: true,
+        tolerancia_horas: Number(document.getElementById('fTol').value || 24),
+      };
+      if (tipo === 'github_actions') {
+        payload.repo = document.getElementById('fRepo').value.trim();
+        payload.workflow = document.getElementById('fWorkflow').value.trim();
+      } else if (tipo === 'bigquery') {
+        payload.tabela_bq = document.getElementById('fTabela').value.trim();
+        payload.coluna_data = document.getElementById('fColData').value.trim();
+        payload.key_path = document.getElementById('fKeyPath').value.trim();
+      } else if (tipo === 'http_json') {
+        payload.url = document.getElementById('fUrl').value.trim();
+        payload.campo_data = document.getElementById('fCampoData').value.trim();
+      } else if (tipo === 'local_path') {
+        payload.caminho = document.getElementById('fCaminho').value.trim();
+        payload.extensao = document.getElementById('fExt').value.trim();
+      }
+
+      if (id) {
+        await fetch(`/api/processos/${id}`, { method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload) });
+      } else {
+        await fetch('/api/processos', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload) });
+      }
+      fecharModal();
+      carregarStatus();
+    }
+
+    async function excluir(id) {
+      if (!confirm('Remover este processo da auditoria?')) return;
+      await fetch(`/api/processos/${id}`, { method: 'DELETE' });
+      carregarStatus();
+    }
+
+    async function abrirUsuarios() {
+      document.getElementById('modalUsersBg').classList.add('open');
+      await carregarUsuarios();
+    }
+
+    async function carregarUsuarios() {
+      const r = await fetch('/api/usuarios');
+      const lista = await r.json();
+      const cont = document.getElementById('listaUsuarios');
+      cont.innerHTML = lista.map(u => `
+        <div class="user-row">
+          <div>
+            <strong>${u.email}</strong>
+            <div class="sub">${u.role === 'admin' ? 'Admin' : 'Usuário Comum'} · ${u.first_access ? 'Aguardando 1º acesso' : 'Senha definida'}</div>
+          </div>
+          <button class="btn-danger btn-sm" onclick="removerUsuario('${u.email}')">Remover</button>
+        </div>
+      `).join('');
+    }
+
+    async function adicionarUsuario() {
+      const email = document.getElementById('uEmail').value.trim();
+      const role = document.getElementById('uRole').value;
+      const r = await fetch('/api/usuarios', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ email, role })
+      });
+      if (!r.ok) {
+        const d = await r.json();
+        alert(d.error || 'Erro');
+        return;
+      }
+      document.getElementById('uEmail').value = '';
+      carregarUsuarios();
+    }
+
+    async function removerUsuario(email) {
+      if (!confirm(`Remover acesso de ${email}?`)) return;
+      await fetch(`/api/usuarios/${encodeURIComponent(email)}`, { method: 'DELETE' });
+      carregarUsuarios();
+    }
+
+    init();
+  </script>
+</body>
+</html>
 
 
 
