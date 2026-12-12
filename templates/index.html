@@ -8,58 +8,119 @@
   <title>Monitor de Cargas · Karl</title>
   <style>
     :root {
-      --bg: #0f111a; --card: #1a1d2e; --border: #2a2e45;
-      --text: #e2e8f0; --muted: #94a3b8;
-      --green: #22c55e; --green-bg: rgba(34,197,94,0.12);
-      --yellow: #eab308; --yellow-bg: rgba(234,179,8,0.12);
-      --red: #ef4444; --red-bg: rgba(239,68,68,0.12);
+      --bg: #0f111a;
+      --card: #1a1d2e;
+      --pill: #181c2c;
+      --border: #2a2e45;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --green: #22c55e;
+      --green-bg: rgba(34,197,94,0.12);
+      --yellow: #eab308;
+      --yellow-bg: rgba(234,179,8,0.12);
+      --red: #ef4444;
+      --red-bg: rgba(239,68,68,0.12);
       --blue: #3b82f6;
+      --dot-empty: #94a3b8;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { background: var(--bg); color: var(--text); padding: 14px; max-width: 900px; margin: 0 auto; padding-bottom: 80px; }
-    header { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
-    h1 { font-size: 1.2rem; font-weight: 700; }
-    .sub { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
-    .actions { display: flex; gap: 8px; flex-wrap: wrap; }
-    button { border: none; border-radius: 10px; padding: 9px 14px; font-size: 0.85rem; font-weight: 600; cursor: pointer; transition: 0.15s; }
-    .btn-primary { background: var(--blue); color: #fff; }
-    .btn-ghost { background: var(--card); color: var(--text); border: 1px solid var(--border); }
-    .btn-danger { background: var(--red-bg); color: var(--red); border: 1px solid rgba(239,68,68,0.3); }
-    .summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 16px; }
-    .sum-box { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 10px; text-align: center; }
-    .sum-num { font-size: 1.4rem; font-weight: 800; }
-    .sum-lbl { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
-    .group-title { font-size: 0.85rem; font-weight: 700; color: var(--muted); margin: 16px 0 8px; text-transform: uppercase; letter-spacing: 0.6px; }
-    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-    .card-left { display: flex; align-items: flex-start; gap: 10px; min-width: 0; flex: 1; }
-    .dot { width: 12px; height: 12px; border-radius: 50%; margin-top: 4px; flex-shrink: 0; }
-    .dot.green { background: var(--green); box-shadow: 0 0 8px var(--green); }
-    .dot.yellow { background: var(--yellow); box-shadow: 0 0 8px var(--yellow); }
-    .dot.red { background: var(--red); box-shadow: 0 0 8px var(--red); }
-    .card-title { font-size: 0.95rem; font-weight: 600; word-break: break-word; }
-    .card-meta { font-size: 0.78rem; color: var(--muted); margin-top: 3px; }
-    .card-right { text-align: right; flex-shrink: 0; }
-    .badge { display: inline-block; padding: 3px 8px; border-radius: 8px; font-size: 0.75rem; font-weight: 600; }
-    .badge.green { background: var(--green-bg); color: var(--green); }
-    .badge.yellow { background: var(--yellow-bg); color: var(--yellow); }
-    .badge.red { background: var(--red-bg); color: var(--red); }
-    .card-btns { margin-top: 6px; display: flex; gap: 6px; justify-content: flex-end; }
-    .btn-sm { padding: 4px 8px; font-size: 0.72rem; border-radius: 6px; }
+    body { background: var(--bg); color: var(--text); padding: 14px; max-width: 760px; margin: 0 auto; padding-bottom: 60px; }
+
+    /* Cabeçalho Condensado */
+    header { margin-bottom: 10px; }
+    h1 { font-size: 1.45rem; font-weight: 800; letter-spacing: -0.3px; color: #ffffff; }
+    .sub { font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
+    .sub a { color: #60a5fa; text-decoration: underline; }
+
+    /* Barra de Ações (Pílulas) */
+    .actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; margin-bottom: 8px; }
+    button {
+      background: var(--pill);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 12px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.15s;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    button:hover { border-color: #475569; background: #22273d; }
+    .btn-primary { background: var(--blue); color: #fff; border-color: var(--blue); }
+    .btn-ghost { background: var(--pill); color: var(--text); border: 1px solid var(--border); }
+    .btn-danger { background: rgba(239,68,68,0.08); color: var(--red); border: 1px solid rgba(239,68,68,0.25); }
+
+    /* Resumo Horizontal Compacto */
+    .summary { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+    .sum-box {
+      background: var(--pill);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 12px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .sum-num { font-size: 0.82rem; font-weight: 800; }
+    .sum-lbl { font-size: 0.72rem; font-weight: 700; color: var(--text); text-transform: uppercase; letter-spacing: 0.4px; }
+
+    /* Grupos e Cards Condensados */
+    .group-title { font-size: 0.78rem; font-weight: 700; color: var(--muted); margin: 10px 0 4px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 10px;
+      margin-bottom: 5px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .card-left { display: flex; align-items: flex-start; gap: 8px; min-width: 0; flex: 1; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; margin-top: 3px; flex-shrink: 0; }
+    .dot.green { background: var(--green); box-shadow: 0 0 6px var(--green); }
+    .dot.yellow { background: var(--yellow); box-shadow: 0 0 6px var(--yellow); }
+    .dot.red { background: var(--red); box-shadow: 0 0 6px var(--red); }
+
+    .card-title { font-size: 0.84rem; font-weight: 700; color: #f1f5f9; line-height: 1.2; word-break: break-word; }
+    .card-meta { font-size: 0.74rem; color: var(--muted); margin-top: 2px; line-height: 1.2; }
+
+    /* Lado Direito do Card: Botões + 6 Últimas Cargas */
+    .card-right { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+    .card-btns { display: flex; gap: 4px; }
+    .btn-sm { padding: 3px 8px; font-size: 0.68rem; border-radius: 4px; }
+
+    .hist-box { display: flex; flex-direction: column; align-items: center; min-width: 82px; }
+    .hist-lbl { font-size: 0.6rem; font-weight: 700; color: #cbd5e1; margin-bottom: 3px; white-space: nowrap; }
+    .hist-dots { display: flex; gap: 4px; align-items: center; }
+    .h-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--dot-empty); opacity: 0.75; }
+    .h-dot.green { background: var(--green); opacity: 1; }
+    .h-dot.yellow { background: var(--yellow); opacity: 1; }
+    .h-dot.red { background: var(--red); opacity: 1; }
+
+    @media (max-width: 540px) {
+      .card { flex-wrap: wrap; }
+      .card-right { width: 100%; justify-content: flex-end; margin-top: 4px; padding-top: 4px; border-top: 1px solid rgba(255,255,255,0.05); }
+    }
 
     /* Login */
-    .login-wrap { max-width: 380px; margin: 60px auto; background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 22px; }
+    .login-wrap { max-width: 380px; margin: 60px auto; background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 22px; }
     .login-wrap h2 { font-size: 1.15rem; margin-bottom: 6px; }
     .login-err { color: var(--red); font-size: 0.8rem; margin-top: 8px; min-height: 18px; }
     .login-info { color: var(--yellow); font-size: 0.8rem; margin-bottom: 10px; }
 
     /* Modal */
-    .modal-bg { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 50; align-items: center; justify-content: center; padding: 16px; }
+    .modal-bg { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75); z-index: 50; align-items: center; justify-content: center; padding: 16px; }
     .modal-bg.open { display: flex; }
-    .modal { background: var(--card); border: 1px solid var(--border); border-radius: 16px; width: 100%; max-width: 460px; padding: 18px; max-height: 90vh; overflow-y: auto; }
+    .modal { background: var(--card); border: 1px solid var(--border); border-radius: 14px; width: 100%; max-width: 460px; padding: 18px; max-height: 90vh; overflow-y: auto; }
     .modal h2 { font-size: 1.05rem; margin-bottom: 12px; }
     .field { margin-bottom: 10px; }
     .field label { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 4px; }
-    .field input, .field select { width: 100%; background: var(--bg); border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 9px 10px; font-size: 0.9rem; }
+    .field input, .field select { width: 100%; background: var(--bg); border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 8px 10px; font-size: 0.88rem; }
     .modal-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
     .user-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 0.85rem; }
   </style>
@@ -81,28 +142,26 @@
       </div>
     </div>
     <div class="login-err" id="loginErr"></div>
-    <button class="btn-primary" style="width:100%; margin-top:8px;" id="btnLoginAction" onclick="avancarLogin()">Continuar</button>
+    <button class="btn-primary" style="width:100%; justify-content:center; margin-top:8px;" id="btnLoginAction" onclick="avancarLogin()">Continuar</button>
   </div>
 
   <!-- PAINEL PRINCIPAL -->
   <div id="appBox" style="display:none;">
     <header>
-      <div>
-        <h1>Monitor de Cargas</h1>
-        <div class="sub" id="lastUpdate">Carregando...</div>
-      </div>
+      <h1>Monitor de Cargas</h1>
+      <div class="sub" id="lastUpdate">Carregando...</div>
       <div class="actions">
         <button class="btn-ghost" onclick="carregarStatus()">↻ Atualizar</button>
-        <button class="btn-primary admin-only" style="display:none;" onclick="abrirModal()">+ Processo</button>
+        <button class="btn-ghost admin-only" style="display:none;" onclick="abrirModal()">+Processo</button>
         <button class="btn-ghost admin-only" style="display:none;" onclick="abrirUsuarios()">Usuários</button>
         <button class="btn-ghost" onclick="logout()">Sair</button>
       </div>
     </header>
 
     <div class="summary">
-      <div class="sum-box"><div class="sum-num" style="color:var(--green)" id="cntGreen">0</div><div class="sum-lbl">SLA OK</div></div>
-      <div class="sum-box"><div class="sum-num" style="color:var(--yellow)" id="cntYellow">0</div><div class="sum-lbl">Atenção</div></div>
-      <div class="sum-box"><div class="sum-num" style="color:var(--red)" id="cntRed">0</div><div class="sum-lbl">Em Atraso</div></div>
+      <div class="sum-box"><span class="sum-num" style="color:var(--green)" id="cntGreen">0</span><span class="sum-lbl">SLA OK</span></div>
+      <div class="sum-box"><span class="sum-num" style="color:var(--yellow)" id="cntYellow">0</span><span class="sum-lbl">ATENÇÃO</span></div>
+      <div class="sum-box"><span class="sum-num" style="color:var(--red)" id="cntRed">0</span><span class="sum-lbl">ATRASO</span></div>
     </div>
 
     <div id="lista"></div>
@@ -133,7 +192,7 @@
     </div>
   </div>
 
-  <!-- MODAL USUÁRIOS -->
+    <!-- MODAL USUÁRIOS -->
   <div class="modal-bg" id="modalUsersBg">
     <div class="modal">
       <h2>Gerenciar Usuários</h2>
@@ -145,7 +204,7 @@
           <option value="admin">Administrador (Edita Processos e Usuários)</option>
         </select>
       </div>
-      <button class="btn-primary" style="width:100%; margin-bottom:14px;" onclick="adicionarUsuario()">+ Autorizar E-mail</button>
+      <button class="btn-primary" style="width:100%; justify-content:center; margin-bottom:14px;" onclick="adicionarUsuario()">+ Autorizar E-mail</button>
       <div id="listaUsuarios"></div>
       <div class="modal-footer">
         <button class="btn-ghost" onclick="document.getElementById('modalUsersBg').classList.remove('open')">Fechar</button>
@@ -169,7 +228,7 @@
         document.getElementById('loginBox').style.display = 'none';
         document.getElementById('appBox').style.display = 'block';
         document.querySelectorAll('.admin-only').forEach(el => {
-          el.style.display = d.role === 'admin' ? 'inline-block' : 'none';
+          el.style.display = d.role === 'admin' ? 'inline-flex' : 'none';
         });
         carregarStatus();
       }
@@ -222,6 +281,24 @@
       init();
     }
 
+    function renderHistoricoDots(historico) {
+      const lista = Array.isArray(historico) ? historico.slice(-6) : [];
+      const vazios = Math.max(0, 6 - lista.length);
+      let dotsHtml = '';
+      for (let i = 0; i < vazios; i++) {
+        dotsHtml += `<span class="h-dot" title="Sem registro"></span>`;
+      }
+      lista.forEach(st => {
+        const cor = (st === 'green' || st === 'yellow' || st === 'red') ? st : '';
+        dotsHtml += `<span class="h-dot ${cor}"></span>`;
+      });
+      return `
+        <div class="hist-box">
+          <div class="hist-lbl">6 Últimas Cargas</div>
+          <div class="hist-dots">${dotsHtml}</div>
+        </div>`;
+    }
+
     async function carregarStatus() {
       document.getElementById('lastUpdate').textContent = 'Auditando processos...';
       const r = await fetch('/api/status');
@@ -229,7 +306,7 @@
       const data = await r.json();
       itensCache = data.itens || [];
       const roleLabel = currentUser.role === 'admin' ? 'ADMIN' : 'LEITURA';
-      document.getElementById('lastUpdate').textContent = `${data.atualizado_em} · ${currentUser.email} (${roleLabel})`;
+      document.getElementById('lastUpdate').innerHTML = `${data.atualizado_em} <a href="mailto:${currentUser.email}">${currentUser.email}</a> (${roleLabel})`;
 
       let g = 0, y = 0, red = 0;
       const grupos = {};
@@ -263,17 +340,18 @@
               <button class="btn-ghost btn-sm" onclick="editar('${it.id}')">Editar</button>
               <button class="btn-danger btn-sm" onclick="excluir('${it.id}')">Excluir</button>
             </div>` : '';
+          const metaTexto = it.detalhe || (it.ultima_atualizacao && it.ultima_atualizacao !== '-' ? `Última: ${it.ultima_atualizacao}` : '...');
           card.innerHTML = `
             <div class="card-left">
               <div class="dot ${it.status}"></div>
               <div>
                 <div class="card-title">${it.nome}</div>
-                <div class="card-meta">${it.detalhe || ''}</div>
+                <div class="card-meta">${metaTexto}</div>
               </div>
             </div>
             <div class="card-right">
-              <span class="badge ${it.status}">${it.ultima_atualizacao || '-'}</span>
               ${btns}
+              ${renderHistoricoDots(it.historico)}
             </div>`;
           cont.appendChild(card);
         });
@@ -342,77 +420,4 @@
       };
       if (tipo === 'github_actions') {
         payload.repo = document.getElementById('fRepo').value.trim();
-        payload.workflow = document.getElementById('fWorkflow').value.trim();
-      } else if (tipo === 'bigquery') {
-        payload.tabela_bq = document.getElementById('fTabela').value.trim();
-        payload.coluna_data = document.getElementById('fColData').value.trim();
-        payload.key_path = document.getElementById('fKeyPath').value.trim();
-      } else if (tipo === 'http_json') {
-        payload.url = document.getElementById('fUrl').value.trim();
-        payload.campo_data = document.getElementById('fCampoData').value.trim();
-      } else if (tipo === 'local_path') {
-        payload.caminho = document.getElementById('fCaminho').value.trim();
-        payload.extensao = document.getElementById('fExt').value.trim();
-      }
 
-      if (id) {
-        await fetch(`/api/processos/${id}`, { method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload) });
-      } else {
-        await fetch('/api/processos', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload) });
-      }
-      fecharModal();
-      carregarStatus();
-    }
-
-    async function excluir(id) {
-      if (!confirm('Remover este processo da auditoria?')) return;
-      await fetch(`/api/processos/${id}`, { method: 'DELETE' });
-      carregarStatus();
-    }
-
-    async function abrirUsuarios() {
-      document.getElementById('modalUsersBg').classList.add('open');
-      await carregarUsuarios();
-    }
-
-    async function carregarUsuarios() {
-      const r = await fetch('/api/usuarios');
-      const lista = await r.json();
-      const cont = document.getElementById('listaUsuarios');
-      cont.innerHTML = lista.map(u => `
-        <div class="user-row">
-          <div>
-            <strong>${u.email}</strong>
-            <div class="sub">${u.role === 'admin' ? 'Admin' : 'Usuário Comum'} · ${u.first_access ? 'Aguardando 1º acesso' : 'Senha definida'}</div>
-          </div>
-          <button class="btn-danger btn-sm" onclick="removerUsuario('${u.email}')">Remover</button>
-        </div>
-      `).join('');
-    }
-
-    async function adicionarUsuario() {
-      const email = document.getElementById('uEmail').value.trim();
-      const role = document.getElementById('uRole').value;
-      const r = await fetch('/api/usuarios', {
-        method: 'POST', headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({ email, role })
-      });
-      if (!r.ok) {
-        const d = await r.json();
-        alert(d.error || 'Erro');
-        return;
-      }
-      document.getElementById('uEmail').value = '';
-      carregarUsuarios();
-    }
-
-    async function removerUsuario(email) {
-      if (!confirm(`Remover acesso de ${email}?`)) return;
-      await fetch(`/api/usuarios/${encodeURIComponent(email)}`, { method: 'DELETE' });
-      carregarUsuarios();
-    }
-
-    init();
-  </script>
-</body>
-</html>
