@@ -11,6 +11,26 @@ from flask import Flask, jsonify, request, render_template, session
 from werkzeug.security import generate_password_hash, check_password_hash
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+
+def load_env_file(env_path):
+    """Carrega variáveis de um arquivo .env sem sobrescrever variáveis já definidas no ambiente."""
+    if not os.path.exists(env_path):
+        return
+    with open(env_path, "r", encoding="utf-8") as f:
+        for raw_line in f:
+            line = raw_line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, value = line.split("=", 1)
+            key = key.strip()
+            value = value.strip().strip("'\"")
+            if key:
+                os.environ.setdefault(key, value)
+
+
+load_env_file(os.path.join(BASE_DIR, ".env"))
+
 CONFIG_PATH = os.path.join(BASE_DIR, "processos.json")
 USERS_PATH = os.path.join(BASE_DIR, "usuarios.json")
 BRT_TZ = timezone(timedelta(hours=-3))
@@ -102,7 +122,15 @@ def check_github_actions(p, now):
 
     r = requests.get(url, headers=headers, timeout=12)
     if r.status_code != 200:
-        return {"status": "red", "ultima_atualizacao": "-", "detalhe": f"GitHub API HTTP {r.status_code}"}
+        if r.status_code in (401, 403):
+            detalhe = f"GitHub API HTTP {r.status_code} (token inválido ou sem permissão)"
+        elif r.status_code == 404 and not token:
+            detalhe = "GitHub API HTTP 404 (configure GITHUB_TOKEN)"
+        elif r.status_code == 404:
+            detalhe = "GitHub API HTTP 404 (repo/workflow não encontrado ou token sem acesso)"
+        else:
+            detalhe = f"GitHub API HTTP {r.status_code}"
+        return {"status": "red", "ultima_atualizacao": "-", "detalhe": detalhe}
 
     runs = r.json().get("workflow_runs", [])
     if not runs:
@@ -132,7 +160,7 @@ def check_http_json(p, now):
     if not url:
         return {"status": "red", "ultima_atualizacao": "-", "detalhe": "URL não configurada"}
 
-    r = requests.get(url, timeout=15)
+    r = requests.get(url, headers={"User-Agent": "Monitor-Web-Karl", "Accept": "application/json"}, timeout=15)
     if r.status_code != 200:
         return {"status": "red", "ultima_atualizacao": "-", "detalhe": f"HTTP {r.status_code}"}
 
