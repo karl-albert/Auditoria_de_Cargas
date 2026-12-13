@@ -269,6 +269,16 @@ def index():
     return render_template("index.html", local_ip=get_local_ip())
 
 
+@app.route("/health", methods=["GET"])
+def health():
+    """Endpoint leve para healthcheck e keep-alive sem exigir autenticação."""
+    return jsonify({
+        "status": "ok",
+        "service": "auditoria-de-cargas",
+        "timestamp": datetime.now(BRT_TZ).strftime("%Y-%m-%d %H:%M:%S"),
+    }), 200
+
+
 # --- Autenticação ---
 @app.route("/api/auth/me", methods=["GET"])
 def auth_me():

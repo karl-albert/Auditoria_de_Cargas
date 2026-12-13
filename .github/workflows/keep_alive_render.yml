@@ -1,0 +1,21 @@
+name: Keep Alive Render (Auditoria de Cargas)
+
+on:
+  schedule:
+    # Executa a cada 10 minutos das 09:00 às 00:00 (horário de Brasília, UTC-3)
+    # 09:00–23:50 BRT = 12:00–23:50 UTC e 00:00–02:50 UTC
+    - cron: "*/10 0-2,12-23 * * *"
+  workflow_dispatch:
+
+jobs:
+  keep-alive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Baixar código do repositório
+        uses: actions/checkout@v4
+
+      - name: Acionar Render (/health)
+        env:
+          RENDER_URL: ${{ vars.RENDER_URL || 'https://auditoria-de-cargas.onrender.com' }}
+        run: python3 keep_alive_render.py --once
