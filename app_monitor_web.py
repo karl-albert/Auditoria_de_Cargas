@@ -116,7 +116,7 @@ def check_github_actions(p, now):
         else f"https://api.github.com/repos/{repo}/actions/runs?per_page=1"
     )
     headers = {"Accept": "application/vnd.github+json", "User-Agent": "Monitor-Web-Karl"}
-    token = os.environ.get("GITHUB_TOKEN")
+    token = (os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_PAT") or "").strip()
     if token:
         headers["Authorization"] = f"Bearer {token}"
 

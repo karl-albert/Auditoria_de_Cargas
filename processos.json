@@ -26,7 +26,7 @@
     "tipo": "github_actions",
     "ativo": true,
     "repo": "karl-albert/Atualizador_BigQuery_Americans",
-    "workflow": "",
+    "workflow": "cron.yml",
     "tolerancia_horas": 24
   },
   {
@@ -34,7 +34,7 @@
     "projeto": "3. Emplacamentos",
     "nome": "Planilha Fenabrave (Local)",
     "tipo": "local_path",
-    "ativo": true,
+    "ativo": false,
     "caminho": "C:\\000 - Karl\\116 - Dashbords\\Projetos_Power_BI\\Veiculos\\000_Bases\\Fenabrave_Ranking_Automoveis_Mensal.xlsx",
     "extensao": "",
     "tolerancia_horas": 840
@@ -44,7 +44,7 @@
     "projeto": "4. Frota Nacional",
     "nome": "Arquivos TXT Senatran (Local)",
     "tipo": "local_path",
-    "ativo": true,
+    "ativo": false,
     "caminho": "C:\\000 - Karl\\116 - Dashbords\\Projetos_Power_BI\\Veiculos\\000_Bases\\Frota",
     "extensao": ".txt",
     "tolerancia_horas": 840
@@ -55,18 +55,48 @@
     "nome": "Bot Joca (Render API)",
     "tipo": "http_json",
     "ativo": true,
-    "url": "https://meli-intelligence-bot.onrender.com/sync_data",
-    "campo_data": "data_recente_meli",
+    "url": "https://meli-intelligence-bot.onrender.com/status",
+    "campo_data": "data_recente",
     "tolerancia_horas": 36
+  },
+  {
+    "id": "meli_bq",
+    "projeto": "5. Mercado Livre",
+    "nome": "Mercado Livre · Mais Vendidos (BigQuery)",
+    "tipo": "github_actions",
+    "ativo": true,
+    "repo": "karl-albert/Atualizador_BigQuery_MercadoLivre-",
+    "workflow": "rotina_mercadolivre.yml",
+    "tolerancia_horas": 24
+  },
+  {
+    "id": "meli_fabric",
+    "projeto": "5. Mercado Livre",
+    "nome": "Mercado Livre · Fabric OneLake (GitHub)",
+    "tipo": "github_actions",
+    "ativo": true,
+    "repo": "karl-albert/Atualizador_Fabric_MercadoLivre",
+    "workflow": "rotina_atualizador_fabric.yml",
+    "tolerancia_horas": 24
   },
   {
     "id": "meli_prints_joca",
     "projeto": "5. Mercado Livre",
     "nome": "Prints Joca (Pasta Local)",
     "tipo": "local_path",
-    "ativo": true,
+    "ativo": false,
     "caminho": "C:\\000 - Karl\\116 - Dashbords\\Projetos_Power_BI\\Mercado_Livre\\prints_joca",
     "extensao": ".png",
+    "tolerancia_horas": 36
+  },
+  {
+    "id": "mp_supabase",
+    "projeto": "6. Ministério Público",
+    "nome": "Ministério Público · Supabase (GitHub)",
+    "tipo": "github_actions",
+    "ativo": true,
+    "repo": "karl-albert/Ministerio_Publico_Supabase",
+    "workflow": "carga-mp.yml",
     "tolerancia_horas": 36
   }
 ]
