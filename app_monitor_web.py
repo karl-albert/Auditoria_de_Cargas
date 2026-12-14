@@ -114,6 +114,15 @@ def get_local_ip():
         return "127.0.0.1"
 
 
+def _github_headers(token=None):
+    """Monta cabeçalhos para GitHub API usando GITHUB_TOKEN ou GH_PAT."""
+    headers = {"Accept": "application/vnd.github+json", "User-Agent": "Monitor-Web-Karl"}
+    tok = (token if token is not None else (os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_PAT") or "")).strip()
+    if tok:
+        headers["Authorization"] = f"Bearer {tok}"
+    return headers, tok
+
+
 def check_github_actions(p, now):
     repo = p.get("repo", "").strip()
     workflow = p.get("workflow", "").strip()
@@ -126,10 +135,7 @@ def check_github_actions(p, now):
         if workflow
         else f"https://api.github.com/repos/{repo}/actions/runs?per_page=1"
     )
-    headers = {"Accept": "application/vnd.github+json", "User-Agent": "Monitor-Web-Karl"}
-    token = (os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_PAT") or "").strip()
-    if token:
-        headers["Authorization"] = f"Bearer {token}"
+    headers, token = _github_headers()
 
     r = requests.get(url, headers=headers, timeout=12)
     if r.status_code != 200:
@@ -544,6 +550,86 @@ def api_delete_processo(pid):
     lista = [p for p in load_processos() if p.get("id") != pid]
     save_processos(lista)
     return jsonify({"ok": True})
+
+
+def trigger_github_actions(p):
+    """Dispara manualmente um workflow_dispatch no GitHub Actions."""
+    repo = p.get("repo", "").strip()
+    workflow = p.get("workflow", "").strip()
+    branch = p.get("branch", "").strip()
+    if not repo:
+        return False, "Repositório não configurado", 400
+
+    headers, token = _github_headers()
+    if not token:
+        return False, "GITHUB_TOKEN/GH_PAT não configurado no ambiente", 400
+
+    if not workflow:
+        r_wf = requests.get(f"https://api.github.com/repos/{repo}/actions/workflows?per_page=10", headers=headers, timeout=12)
+        if r_wf.status_code == 200:
+            wfs = [w for w in r_wf.json().get("workflows", []) if w.get("state") == "active"]
+            if wfs:
+                workflow = str(wfs[0]["id"])
+        if not workflow:
+            return False, "Informe o nome do Workflow (.yml) em Editar antes de disparar", 400
+
+    if not branch:
+        r_repo = requests.get(f"https://api.github.com/repos/{repo}", headers=headers, timeout=10)
+        branch = r_repo.json().get("default_branch", "main") if r_repo.status_code == 200 else "main"
+
+    url = f"https://api.github.com/repos/{repo}/actions/workflows/{workflow}/dispatches"
+    r = requests.post(url, headers=headers, json={"ref": branch}, timeout=12)
+    if r.status_code in (200, 204):
+        return True, f"Workflow '{workflow}' disparado em {repo} ({branch})!", 200
+    if r.status_code in (401, 403):
+        return False, f"GitHub HTTP {r.status_code}: token precisa de permissão Actions: Read and write (ou scope workflow/repo).", r.status_code
+    if r.status_code == 404:
+        return False, f"GitHub HTTP 404: repo/workflow '{workflow}' não encontrado ou token sem permissão.", 404
+    if r.status_code == 422:
+        return False, f"GitHub HTTP 422: confira se '{workflow}' tem 'workflow_dispatch:' habilitado na branch '{branch}'.", 422
+    return False, f"GitHub HTTP {r.status_code}: {r.text[:140]}", r.status_code
+
+
+def trigger_http_endpoint(p):
+    """Aciona manualmente um endpoint HTTP configurado no processo."""
+    trigger_url = (p.get("trigger_url") or p.get("url") or "").strip()
+    method = (p.get("trigger_method") or "POST").strip().upper()
+    if not trigger_url:
+        return False, "URL não configurada", 400
+
+    headers = {"User-Agent": "Monitor-Web-Karl", "Accept": "application/json"}
+    if method == "GET":
+        r = requests.get(trigger_url, headers=headers, timeout=25)
+    else:
+        r = requests.post(trigger_url, headers=headers, timeout=25)
+
+    if 200 <= r.status_code < 300:
+        return True, f"Rotina acionada via {method} ({r.status_code} OK)!", 200
+    return False, f"Falha ao acionar ({method} HTTP {r.status_code})", r.status_code
+
+
+@app.route("/api/processos/<pid>/executar", methods=["POST"])
+@admin_required
+def api_executar_processo(pid):
+    lista = load_processos()
+    proc = next((p for p in lista if p.get("id") == pid), None)
+    if not proc:
+        return jsonify({"error": "Processo não encontrado"}), 404
+
+    tipo = proc.get("tipo")
+    try:
+        if tipo == "github_actions":
+            ok, msg, code = trigger_github_actions(proc)
+        elif tipo == "http_json":
+            ok, msg, code = trigger_http_endpoint(proc)
+        else:
+            return jsonify({"error": "Execução manual disponível apenas para GitHub Actions e API/Render"}), 400
+    except Exception as e:
+        return jsonify({"error": f"Erro ao executar: {str(e)[:120]}"}), 500
+
+    if not ok:
+        return jsonify({"error": msg}), code
+    return jsonify({"ok": True, "message": msg})
 
 
 if __name__ == "__main__":

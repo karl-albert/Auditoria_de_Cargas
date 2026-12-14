@@ -47,8 +47,12 @@
     .badge.green { background: var(--green-bg); color: var(--green); }
     .badge.yellow { background: var(--yellow-bg); color: var(--yellow); }
     .badge.red { background: var(--red-bg); color: var(--red); }
-    .card-btns { display: flex; gap: 6px; flex-shrink: 0; }
-    .btn-sm { padding: 4px 8px; font-size: 0.72rem; border-radius: 5px; }
+    .card-btns { display: flex; gap: 5px; flex-shrink: 0; margin-left: auto; }
+    .btn-sm { padding: 4px 8px; font-size: 0.72rem; border-radius: 5px; white-space: nowrap; }
+    .btn-run { background: rgba(34,197,94,0.16); color: var(--green); border: 1px solid rgba(34,197,94,0.35); }
+    .btn-run:hover { background: rgba(34,197,94,0.28); }
+    .btn-run.is-late { background: rgba(234,179,8,0.18); color: var(--yellow); border-color: rgba(234,179,8,0.45); }
+    .btn-run:disabled { opacity: 0.5; cursor: wait; }
 
     @media (max-width: 640px) {
       body { padding: 10px 12px 32px; }
@@ -56,9 +60,9 @@
       .actions { width: 100%; display: flex; flex-wrap: wrap; gap: 6px; }
       .actions button { flex: 1 1 auto; width: auto; min-width: 0; padding: 7px 8px; font-size: 0.74rem; white-space: nowrap; }
       .card { flex-direction: column; align-items: stretch; gap: 10px; padding: 11px 12px; }
-      .card-right { width: 100%; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.06); }
+      .card-right { width: 100%; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.06); }
       .card-cargas { font-size: 0.69rem; }
-      .btn-sm { padding: 5px 8px; font-size: 0.72rem; }
+      .btn-sm { padding: 5px 8px; font-size: 0.71rem; }
     }
 
     /* Login */
@@ -273,8 +277,14 @@
         grupos[grp].forEach(it => {
           const card = document.createElement('div');
           card.className = 'card';
+          const podeRodar = it.tipo === 'github_actions' || it.tipo === 'http_json';
+          const lateClass = (it.status === 'yellow' || it.status === 'red') ? ' is-late' : '';
+          const btnRodar = (isAdmin && podeRodar)
+            ? `<button class="btn-run btn-sm${lateClass}" id="run-${it.id}" onclick="executar('${it.id}', this)">▶ Rodar</button>`
+            : '';
           const btns = isAdmin ? `
             <div class="card-btns">
+              ${btnRodar}
               <button class="btn-ghost btn-sm" onclick="editar('${it.id}')">Editar</button>
               <button class="btn-danger btn-sm" onclick="excluir('${it.id}')">Excluir</button>
             </div>` : '';
@@ -308,16 +318,20 @@
       if (tipo === 'github_actions') {
         div.innerHTML = `
           <div class="field"><label>Repositório (dono/repo)</label><input id="fRepo" value="${escAttr(valores.repo)}" placeholder="karl-albert/Atualizador_BigQuery_B3" /></div>
-          <div class="field"><label>Workflow (opcional, ex: rotina_b3.yml)</label><input id="fWorkflow" value="${escAttr(valores.workflow)}" placeholder="rotina_b3.yml" /></div>`;
+          <div class="field"><label>Workflow (opcional, ex: rotina_b3.yml)</label><input id="fWorkflow" value="${escAttr(valores.workflow)}" placeholder="rotina_b3.yml" /></div>
+          <div class="field"><label>Branch (opcional, padrão do repo)</label><input id="fBranch" value="${escAttr(valores.branch)}" placeholder="main" /></div>`;
       } else if (tipo === 'bigquery') {
         div.innerHTML = `
           <div class="field"><label>Tabela (projeto.dataset.tabela)</label><input id="fTabela" value="${escAttr(valores.tabela_bq)}" /></div>
           <div class="field"><label>Coluna de Data</label><input id="fColData" value="${escAttr(valores.coluna_data || 'data')}" /></div>
           <div class="field"><label>Caminho Chave JSON (opcional)</label><input id="fKeyPath" value="${escAttr(valores.key_path)}" /></div>`;
       } else if (tipo === 'http_json') {
+        const tm = (valores.trigger_method || 'POST').toUpperCase();
         div.innerHTML = `
-          <div class="field"><label>URL da API</label><input id="fUrl" value="${escAttr(valores.url)}" /></div>
-          <div class="field"><label>Campo de Data no JSON (opcional)</label><input id="fCampoData" value="${escAttr(valores.campo_data)}" /></div>`;
+          <div class="field"><label>URL da API (Status)</label><input id="fUrl" value="${escAttr(valores.url)}" /></div>
+          <div class="field"><label>Campo de Data no JSON (opcional)</label><input id="fCampoData" value="${escAttr(valores.campo_data)}" /></div>
+          <div class="field"><label>URL de Disparo / Trigger (opcional, para botão Rodar)</label><input id="fTriggerUrl" value="${escAttr(valores.trigger_url)}" placeholder="Deixe vazio para usar a URL acima" /></div>
+          <div class="field"><label>Método do Disparo</label><select id="fTriggerMethod"><option value="POST" ${tm === 'POST' ? 'selected' : ''}>POST</option><option value="GET" ${tm === 'GET' ? 'selected' : ''}>GET</option></select></div>`;
       } else if (tipo === 'uptimerobot') {
         div.innerHTML = `
           <div class="field"><label>Monitor ID (UptimeRobot)</label><input id="fMonitorId" value="${escAttr(valores.monitor_id)}" placeholder="805029331" /></div>
@@ -369,6 +383,7 @@
       if (tipo === 'github_actions') {
         payload.repo = (document.getElementById('fRepo')?.value || '').trim();
         payload.workflow = (document.getElementById('fWorkflow')?.value || '').trim();
+        payload.branch = (document.getElementById('fBranch')?.value || '').trim();
       } else if (tipo === 'bigquery') {
         payload.tabela_bq = (document.getElementById('fTabela')?.value || '').trim();
         payload.coluna_data = (document.getElementById('fColData')?.value || 'data').trim();
@@ -376,6 +391,8 @@
       } else if (tipo === 'http_json') {
         payload.url = (document.getElementById('fUrl')?.value || '').trim();
         payload.campo_data = (document.getElementById('fCampoData')?.value || '').trim();
+        payload.trigger_url = (document.getElementById('fTriggerUrl')?.value || '').trim();
+        payload.trigger_method = (document.getElementById('fTriggerMethod')?.value || 'POST').trim();
       } else if (tipo === 'uptimerobot') {
         payload.monitor_id = (document.getElementById('fMonitorId')?.value || '').trim();
         payload.url = (document.getElementById('fUrl')?.value || '').trim();
@@ -394,6 +411,30 @@
       }
       fecharModal();
       carregarStatus();
+    }
+
+    async function executar(id, btn) {
+      const it = itensCache.find(x => x.id === id);
+      const nome = it ? it.nome : 'esta rotina';
+      if (!confirm(`Disparar execução agora para "${nome}"?`)) return;
+      const orig = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = 'Rodando...';
+      try {
+        const r = await fetch(`/api/processos/${id}/executar`, { method: 'POST' });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) {
+          alert(d.error || 'Não foi possível disparar a rotina.');
+        } else {
+          alert(d.message || 'Rotina disparada com sucesso!');
+          setTimeout(carregarStatus, 2500);
+        }
+      } catch (e) {
+        alert('Erro de conexão ao disparar rotina.');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = orig;
+      }
     }
 
     async function excluir(id) {
