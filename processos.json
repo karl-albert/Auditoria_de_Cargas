@@ -62,21 +62,11 @@
   {
     "id": "meli_bq",
     "projeto": "5. Mercado Livre",
-    "nome": "Mercado Livre · Mais Vendidos (BigQuery)",
+    "nome": "Mercado Livre · BigQuery & Fabric (GitHub)",
     "tipo": "github_actions",
     "ativo": true,
     "repo": "karl-albert/Atualizador_BigQuery_MercadoLivre-",
     "workflow": "rotina_mercadolivre.yml",
-    "tolerancia_horas": 24
-  },
-  {
-    "id": "meli_fabric",
-    "projeto": "5. Mercado Livre",
-    "nome": "Mercado Livre · Fabric OneLake (GitHub)",
-    "tipo": "github_actions",
-    "ativo": true,
-    "repo": "karl-albert/Atualizador_Fabric_MercadoLivre",
-    "workflow": "rotina_atualizador_fabric.yml",
     "tolerancia_horas": 24
   },
   {
