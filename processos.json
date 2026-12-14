@@ -98,5 +98,15 @@
     "repo": "karl-albert/Ministerio_Publico_Supabase",
     "workflow": "carga-mp.yml",
     "tolerancia_horas": 36
+  },
+  {
+    "id": "alive_monitor_uptimerobot",
+    "projeto": "7. Alive Monitor de Cargas",
+    "nome": "Alive Monitor de Cargas (UptimeRobot)",
+    "tipo": "uptimerobot",
+    "ativo": true,
+    "monitor_id": "805029331",
+    "url": "https://auditoria-de-cargas.onrender.com/health",
+    "tolerancia_horas": 0.25
   }
 ]

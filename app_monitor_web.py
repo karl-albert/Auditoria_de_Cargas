@@ -3,6 +3,8 @@ import os
 import json
 import socket
 import uuid
+import tempfile
+import threading
 from functools import wraps
 from datetime import datetime, timezone, timedelta
 from concurrent.futures import ThreadPoolExecutor
@@ -33,7 +35,16 @@ load_env_file(os.path.join(BASE_DIR, ".env"))
 
 CONFIG_PATH = os.path.join(BASE_DIR, "processos.json")
 USERS_PATH = os.path.join(BASE_DIR, "usuarios.json")
+HEALTH_STATE_PATH = os.path.join(tempfile.gettempdir(), "auditoria_cargas_health.json")
 BRT_TZ = timezone(timedelta(hours=-3))
+BOOT_TIME_BRT = datetime.now(BRT_TZ)
+HEALTH_LOCK = threading.RLock()
+HEALTH_STATS = {
+    "total_pings": 0,
+    "uptimerobot_pings": 0,
+    "last_ping_iso": None,
+    "last_uptimerobot_iso": None,
+}
 
 app = Flask(__name__, template_folder=os.path.join(BASE_DIR, "templates"))
 app.secret_key = os.environ.get("SECRET_KEY", "monitor-karl-secret-2026")
@@ -244,6 +255,91 @@ def check_bigquery(p, now):
         return {"status": "red", "ultima_atualizacao": "-", "detalhe": f"Erro BQ: {str(e)[:80]}"}
 
 
+def check_uptimerobot(p, now):
+    """Audita o Alive do Monitor de Cargas via UptimeRobot API (ou pings /health recebidos)."""
+    tol_h = float(p.get("tolerancia_horas", 0.25))
+    monitor_id = str(p.get("monitor_id", "")).strip()
+    api_key = (os.environ.get("UPTIMEROBOT_API_KEY") or p.get("api_key") or "").strip()
+
+    if api_key:
+        payload = {
+            "api_key": api_key,
+            "format": "json",
+            "response_times": "1",
+            "response_times_limit": "1",
+        }
+        if monitor_id:
+            payload["monitors"] = monitor_id
+
+        r = requests.post(
+            "https://api.uptimerobot.com/v2/getMonitors",
+            data=payload,
+            headers={"User-Agent": "Monitor-Web-Karl", "Cache-Control": "no-cache"},
+            timeout=12,
+        )
+        if r.status_code != 200:
+            return {"status": "red", "ultima_atualizacao": "-", "detalhe": f"UptimeRobot HTTP {r.status_code}"}
+
+        body = r.json()
+        if body.get("stat") != "ok":
+            err_msg = (body.get("error") or {}).get("message", "Erro na API UptimeRobot")
+            return {"status": "red", "ultima_atualizacao": "-", "detalhe": str(err_msg)[:90]}
+
+        monitors = body.get("monitors") or []
+        if not monitors:
+            return {"status": "yellow", "ultima_atualizacao": "-", "detalhe": "Monitor não encontrado no UptimeRobot"}
+
+        m = monitors[0]
+        st = m.get("status")
+        interval_min = max(1, int((m.get("interval") or 300) / 60))
+        rts = m.get("response_times") or []
+        dt_brt = None
+        lat_ms = None
+        if rts:
+            if rts[0].get("datetime"):
+                dt_brt = datetime.fromtimestamp(int(rts[0]["datetime"]), tz=timezone.utc).astimezone(BRT_TZ)
+            lat_ms = rts[0].get("value")
+
+        ultima = dt_brt.strftime("%d/%m %H:%M") if dt_brt else now.strftime("%d/%m %H:%M")
+        if st == 2:
+            if dt_brt and ((now - dt_brt).total_seconds() / 3600.0) > tol_h:
+                atraso_min = (now - dt_brt).total_seconds() / 60.0
+                return {"status": "yellow", "ultima_atualizacao": ultima, "detalhe": f"UptimeRobot sem check há {atraso_min:.0f} min"}
+            lat_txt = f" · {lat_ms} ms" if lat_ms is not None else ""
+            return {"status": "green", "ultima_atualizacao": ultima, "detalhe": f"UptimeRobot: Up ({interval_min} min{lat_txt})"}
+        if st in (0, 1):
+            msg = "UptimeRobot: Pausado" if st == 0 else "UptimeRobot: Aguardando 1º check"
+            return {"status": "yellow", "ultima_atualizacao": ultima, "detalhe": msg}
+        return {"status": "red", "ultima_atualizacao": ultima, "detalhe": f"UptimeRobot: Fora do ar (status {st})"}
+
+    stats = _read_health_stats()
+    last_ur_iso = stats.get("last_uptimerobot_iso")
+    ur_count = int(stats.get("uptimerobot_pings", 0))
+    if last_ur_iso:
+        last_dt = datetime.fromisoformat(last_ur_iso)
+        idade_h = (now - last_dt).total_seconds() / 3600.0
+        idade_min = idade_h * 60.0
+        ultima = last_dt.strftime("%d/%m %H:%M")
+        if idade_h > tol_h:
+            return {"status": "yellow", "ultima_atualizacao": ultima, "detalhe": f"Sem ping UptimeRobot há {idade_min:.0f} min"}
+        return {"status": "green", "ultima_atualizacao": ultima, "detalhe": f"UptimeRobot ativo ({ur_count} pings · há {idade_min:.0f} min)"}
+
+    return {"status": "yellow", "ultima_atualizacao": BOOT_TIME_BRT.strftime("%d/%m %H:%M"), "detalhe": "Aguardando ping UptimeRobot (ou UPTIMEROBOT_API_KEY)"}
+
+
+def _read_health_stats():
+    with HEALTH_LOCK:
+        data = dict(HEALTH_STATS)
+    try:
+        if os.path.exists(HEALTH_STATE_PATH):
+            disk = load_json(HEALTH_STATE_PATH, {})
+            if (disk.get("last_uptimerobot_iso") or "") > (data.get("last_uptimerobot_iso") or ""):
+                return disk
+    except Exception:
+        pass
+    return data
+
+
 def auditar_processo(p):
     now = datetime.now(BRT_TZ)
     tipo = p.get("tipo")
@@ -256,6 +352,8 @@ def auditar_processo(p):
             res = check_local_path(p, now)
         elif tipo == "bigquery":
             res = check_bigquery(p, now)
+        elif tipo == "uptimerobot":
+            res = check_uptimerobot(p, now)
         else:
             res = {"status": "red", "ultima_atualizacao": "-", "detalhe": f"Tipo desconhecido: {tipo}"}
     except Exception as e:
@@ -272,10 +370,32 @@ def index():
 @app.route("/health", methods=["GET"])
 def health():
     """Endpoint leve para healthcheck e keep-alive sem exigir autenticação."""
+    now = datetime.now(BRT_TZ)
+    ua = request.headers.get("User-Agent", "")
+    is_uptime = "uptimerobot" in ua.lower()
+    with HEALTH_LOCK:
+        disk = _read_health_stats()
+        if not HEALTH_STATS["last_uptimerobot_iso"] and disk.get("last_uptimerobot_iso"):
+            HEALTH_STATS["last_uptimerobot_iso"] = disk["last_uptimerobot_iso"]
+            HEALTH_STATS["uptimerobot_pings"] = max(HEALTH_STATS["uptimerobot_pings"], int(disk.get("uptimerobot_pings", 0)))
+        HEALTH_STATS["total_pings"] += 1
+        HEALTH_STATS["last_ping_iso"] = now.isoformat()
+        if is_uptime:
+            HEALTH_STATS["uptimerobot_pings"] += 1
+            HEALTH_STATS["last_uptimerobot_iso"] = now.isoformat()
+        snapshot = dict(HEALTH_STATS)
+    try:
+        save_json(HEALTH_STATE_PATH, snapshot)
+    except Exception:
+        pass
+
+    last_ur = snapshot.get("last_uptimerobot_iso")
     return jsonify({
         "status": "ok",
         "service": "auditoria-de-cargas",
-        "timestamp": datetime.now(BRT_TZ).strftime("%Y-%m-%d %H:%M:%S"),
+        "timestamp": now.strftime("%Y-%m-%d %H:%M:%S"),
+        "uptimerobot_pings": snapshot["uptimerobot_pings"],
+        "last_uptimerobot_ping": datetime.fromisoformat(last_ur).strftime("%d/%m %H:%M") if last_ur else None,
     }), 200
 
 

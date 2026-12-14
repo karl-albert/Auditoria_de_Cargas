@@ -121,6 +121,7 @@
           <option value="github_actions">GitHub Actions</option>
           <option value="bigquery">Google BigQuery</option>
           <option value="http_json">API / URL HTTP</option>
+          <option value="uptimerobot">UptimeRobot (Keep-Alive)</option>
           <option value="local_path">Arquivo / Pasta Local (Windows)</option>
         </select>
       </div>
@@ -300,6 +301,10 @@
         div.innerHTML = `
           <div class="field"><label>URL da API</label><input id="fUrl" value="${escAttr(valores.url)}" /></div>
           <div class="field"><label>Campo de Data no JSON (opcional)</label><input id="fCampoData" value="${escAttr(valores.campo_data)}" /></div>`;
+      } else if (tipo === 'uptimerobot') {
+        div.innerHTML = `
+          <div class="field"><label>Monitor ID (UptimeRobot)</label><input id="fMonitorId" value="${escAttr(valores.monitor_id)}" placeholder="805029331" /></div>
+          <div class="field"><label>URL Monitorada (opcional)</label><input id="fUrl" value="${escAttr(valores.url)}" placeholder="https://auditoria-de-cargas.onrender.com/health" /></div>`;
       } else if (tipo === 'local_path') {
         div.innerHTML = `
           <div class="field"><label>Caminho do Arquivo ou Pasta</label><input id="fCaminho" value="${escAttr(valores.caminho)}" /></div>
@@ -354,6 +359,9 @@
       } else if (tipo === 'http_json') {
         payload.url = (document.getElementById('fUrl')?.value || '').trim();
         payload.campo_data = (document.getElementById('fCampoData')?.value || '').trim();
+      } else if (tipo === 'uptimerobot') {
+        payload.monitor_id = (document.getElementById('fMonitorId')?.value || '').trim();
+        payload.url = (document.getElementById('fUrl')?.value || '').trim();
       } else if (tipo === 'local_path') {
         payload.caminho = (document.getElementById('fCaminho')?.value || '').trim();
         payload.extensao = (document.getElementById('fExt')?.value || '').trim();
